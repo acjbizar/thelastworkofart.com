@@ -25,8 +25,10 @@
     <link rel="help" href="https://github.com/acjbizar/thelastworkofart.com">
     <link rel="manifest" href="https://thelastworkofart.com/manifest.webmanifest">
     <style>
-        *{font-size:1em;font-style:normal;font-weight:normal;margin:0;outline:0;padding:0;text-decoration:none}
+        *{font-size:1em;font-style:normal;font-weight:normal;margin:0;padding:0;text-decoration:none}
         a{color:#00f}
+        a:focus,button:focus{outline:2px solid currentColor;outline-offset:3px}
+        a:focus:not(:focus-visible),button:focus:not(:focus-visible){outline:none}
         address{text-align:right}
         address a{font-style:italic}
         blockquote{margin:0 0 0 2em;position:relative}
@@ -36,24 +38,27 @@
         h1{font-size:4em;line-height:.75;margin:1.5em 0 .75em 0;text-align:center;text-shadow:0 .0625em .125em rgba(255,255,255,.5)}
         html{background:#222 url('images/tumblr_n3w7rhTDPc1tstzl5o1_500.gif') no-repeat center;background-size:cover;font:normal 100%/1.5 'Times New Roman',serif;height:100%}
         main{background:#fafafa;color:#333;margin:auto;max-width:32em;outline:1px solid gold;padding:3em 4em}
+        footer a{color:#fff;text-decoration:underline}
+        #sound{background:transparent;border:0;color:inherit;cursor:pointer;font:inherit;text-decoration:underline}
+        #sound:disabled{display:none}
+        #sound-status:not(:empty){display:block}
+        @media(max-width:44em),(max-height:42em){
+            h1{font-size:clamp(2em,8vw,4em);margin:1em .25em .75em}
+            main{margin:0 1em;padding:2em clamp(1em,5vw,4em)}
+            footer{margin:2em auto;position:static}
+        }
     </style>
     <script src="https://use.typekit.net/xmv8kbn.js"></script>
-    <script async src="https://www.googletagmanager.com/gtag/js?id=UA-6227584-61"></script>
     <script>
         "use strict";
 
         try{Typekit.load();}catch(e){}
 
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-
-        gtag('config', 'UA-6227584-61');
 
     </script>
     <script type="application/ld+json">
         {
-            "@context": "http://schema.org",
+            "@context": "https://schema.org",
             "@type": "VisualArtwork",
             "name": "The Last Work of Art",
             "image": "https://thelastworkofart.com/apple-touch-icon-precomposed.png",
@@ -68,7 +73,9 @@
             ],
             "artform": "website",
             "accessModeSufficient": "visual",
-            "interactivityType": "expositive"
+            "interactivityType": "expositive",
+            "dateCreated": "2006",
+            "datePublished": "2014"
         }
     </script>
 </head>
@@ -82,23 +89,84 @@
     </blockquote>
     <address>―<a href="https://alexanderchristiaanjacob.com/" translate="no">Alexander Christiaan Jacob</a>, <time datetime="2014">2006/2014</time></address>
 </main>
-<audio autoplay data-source="https://freesound.org/people/2887679652/sounds/135594/" id="thunder" loop preload="auto" src="135594__2887679652__lightning-strike-plus-thunder.mp3"></audio>
-<footer>What’s next? <a href="https://neoaestheticism.com/">Neo-æstheticism</a>.</footer>
+<audio data-source="https://freesound.org/people/2887679652/sounds/135594/" id="thunder" loop preload="none" src="135594__2887679652__lightning-strike-plus-thunder.mp3"></audio>
+<footer>What’s next? <a href="https://neoaestheticism.com/">Neo-æstheticism</a>.<br><button id="sound" type="button" disabled>Play thunder</button><span id="sound-status" role="status"></span></footer>
 <script>
-    "use strict";
+    (function () {
+        "use strict";
 
-    var thunder = document.getElementById('thunder');
+        var thunder = document.getElementById("thunder");
+        var control = document.getElementById("sound");
+        var status = document.getElementById("sound-status");
+        var wanted = false;
+        var pending = false;
+        var generation = 0;
 
-    window.onclick = function()
-    {
-        thunder.play();
-    };
+        function update() {
+            control.textContent = wanted ? "Mute thunder" : "Play thunder";
+        }
 
-    window.onload = function()
-    {
-        window.ontouchstart = window.onclick;
-    }
+        function stop() {
+            wanted = false;
+            pending = false;
+            generation++;
+            thunder.pause();
+            update();
+        }
 
+        function failed(token) {
+            if (token !== generation) { return; }
+            stop();
+            status.textContent = thunder.error ? "Thunder recording unavailable." : "Audio could not start. Try again.";
+        }
+
+        function start() {
+            if (wanted || document.hidden) { return; }
+            wanted = true;
+            pending = true;
+            status.textContent = "";
+            update();
+            var token = ++generation;
+            try {
+                var result = thunder.play();
+                if (result && typeof result.then === "function") {
+                    result.then(function () {
+                        if (token !== generation) { return; }
+                        pending = false;
+                    }, function () { failed(token); });
+                } else {
+                    pending = false;
+                }
+            } catch (error) {
+                failed(token);
+            }
+        }
+
+        control.disabled = false;
+        control.onclick = function () {
+            if (wanted || pending) { stop(); } else { start(); }
+        };
+
+        // Preserve the original click-anywhere activation, excluding links
+        // and the explicit sound control.
+        document.addEventListener("click", function (event) {
+            var target = event.target;
+            while (target && target !== document) {
+                if (target === control || target.tagName === "A" || target.tagName === "BUTTON") { return; }
+                target = target.parentNode;
+            }
+            if (!wanted && !thunder.error) { start(); }
+        }, false);
+
+        document.addEventListener("visibilitychange", function () {
+            if (document.hidden) { stop(); }
+        }, false);
+
+        thunder.addEventListener("error", function () {
+            stop();
+            status.textContent = "Thunder recording unavailable.";
+        }, false);
+    }());
 </script>
 </body>
 </html>
